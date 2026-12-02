@@ -11,21 +11,36 @@ perturbation added. The game is inspired by
 of QNICE-FPGA V2.0, and is written in the BASIC of
 [NiceMonMEGA65](https://github.com/MJoergen/NiceMonMEGA65).
 
-Status: a draft of the design of V1.0, the first version, a minimum
-viable product. Nothing is written yet. The last section says what may
-come after.
+Status: a draft of V1.0, the first version, a minimum viable product.
+[`src/tennis.bas`](src/tennis.bas) is written against statements that
+NiceMonMEGA65 does not have yet, but that its open issues propose
+(Requirements, below), so it has not run on a board. A copy with those
+statements replaced by stubs runs in `niceemu`. The last section says
+what may come after.
 
 ## Requirements
 
-- A MEGA65 (R3 or R6) with **NiceMonMEGA65 V3.2**, which adds what this
-  game needs:
+- A MEGA65 (R3 or R6) with **NiceMonMEGA65 V3.2**, which adds the
+  hardware that this game needs:
   - the screen of 80×32 characters (NiceMonMEGA65#183);
   - the frame counter at `0xFFFFFF10` (#189);
   - the 128 sprites of 32×32 pixels over the text (#190).
+- The BASIC statements that these open issues propose, as they propose
+  them:
+
+  | Issue | What the game uses |
+  |---|---|
+  | [nice_cpu#233](https://github.com/MJoergen/nice_cpu/issues/233), [NiceMonMEGA65#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191) | `KEY(N)`, whether the key with USB HID ID `N` is held down |
+  | [NiceMonMEGA65#192](https://github.com/MJoergen/NiceMonMEGA65/issues/192) | `SPRITE`, `MOVSPR`, `SPRCOLOR`, and `SPRDEF` |
+  | [NiceMonMEGA65#193](https://github.com/MJoergen/NiceMonMEGA65/issues/193) | `ON FRAME GOSUB`, `ON FRAME OFF`, and `FRAME` |
+  | [NiceMonMEGA65#195](https://github.com/MJoergen/NiceMonMEGA65/issues/195) | `RPLAY(V)` as the number of notes queued, and instruments 16 (blip) and 17 (click) for effects |
+  | [NiceMonMEGA65#196](https://github.com/MJoergen/NiceMonMEGA65/issues/196) | `CHAR`, text at a place without moving the cursor |
+
 - The Nexys4DDR has no room for the sprites, so the game does not run
-  there. At its start the game checks that the mode word takes the
-  sprites, and if it does not, it prints
-  `This needs NiceMonMEGA65 V3.2 with sprites` and stops.
+  there. The first `SPRITE ... ON` is then an error, which the game
+  catches with `TRAP`: it prints
+  `THIS NEEDS NICEMONMEGA65 V3.2 WITH SPRITES.` and the error, and
+  stops.
 
 ## Starting
 
@@ -46,7 +61,7 @@ not taken from a dump of the program. The two semicircles `▟██▙` and
 the ball `()` are sprites, and everything else is text.
 
 ```
- YOU  3                           NICE TENNIS                           5  CPU
+ YOU 3                             NICE TENNIS                            5 CPU
 ████████████████████████████████████████████████████████████████████████████████
 █                                                                              █
 █                                                                              █
@@ -77,7 +92,7 @@ the ball `()` are sprites, and everything else is text.
 █                                      ██                                      █
 █             ▟██▙                     ██                ▟██▙                  █
 ████████████████████████████████████████████████████████████████████████████████
- ←→ or A D: move   ↓ S or SPACE: stop   P: pause   M: music   N: new   Q: quit
+ HOLD ←→ OR A D: MOVE    P: PAUSE    M: MUSIC    N: NEW GAME    Q: QUIT
 ```
 
 Row by row:
@@ -134,29 +149,22 @@ faster.
 
 | Key | Action |
 |---|---|
-| ← or A | Start moving left |
-| → or D | Start moving right |
-| ↓, S or SPACE | Stop |
+| ← or A, held | Move left |
+| → or D, held | Move right |
 | P | Pause, and press P again to go on |
 | M | Turn the music off or on |
 | N | Start a new game |
 | Q | Quit: hide the sprites, stop the sound, clear the screen and end |
+| F | Show the time of the last frame's work and the missed frames in row 31, or the keys again (not shown on row 31) |
 
-Letters work in either case. RUN/STOP breaks the program as in any
-BASIC program, but leaves the sprites shown. Q leaves the board clean.
-
-**Why you tap the keys rather than hold them.** The MEGA65's keyboard
-sends NICE a byte for each key typed, as a terminal does, and nothing
-when a key is released. A held key starts to repeat after half a
-second. So the game cannot see how long a key is held, and a key only
-sets your player's direction: tap ← to run left, and you keep running
-until you tap → or ↓, or reach the net or the wall. The cursor keys
-arrive as `ESC [ D`, `ESC [ C` and `ESC [ B`, and the game reads them
-with `GET`, one byte at a time. A key's repeats do no harm, since they
-repeat the same command. `tennis.c` had key presses and releases from
-QNICE's keyboard, and a register of the keys held down
-would give NICE the same (nice_cpu#233, NiceMonMEGA65#191). It is not
-needed for V1.0.
+The game reads the keys once a frame with `KEY(N)`, which tells
+whether a key is held down (#191). So your player moves while ← or →
+is held and stops when it is released. Both held at once cancel out. A
+key is named by its place on the keyboard, so letters work in either
+case. P, M, N, Q and F act once when they go down. The bytes that the
+keys also type are emptied with `GET` each frame. RUN/STOP breaks the
+program as in any BASIC program, but leaves the sprites shown. Q
+leaves the board clean.
 
 ## Sound
 
@@ -167,22 +175,25 @@ player (`SAMPLE`) could play a recorded sound instead, but it would need
 a WAV file on the card, so it waits for a later version.
 
 - **The music**, which is on by default, is a short loop of two voices
-  of `PLAY`: a tune on voice 1 (channel 0) and a bass on voice 2
-  (channel 1), at volume `U8`, so the effects sound over it. A phrase is
-  a few bars, well under the 127 notes that a voice holds. Once a frame
-  the game checks `RPLAY(1)`, and when the phrase has ended it plays it
-  again with `PLAY`. The gap between two phrases is at most a frame
-  (17 ms). M stops the music with `PLAY` and starts it again.
+  of `PLAY`: a tune on voice 1 (channel 0), on the xylophone, and a
+  bass on voice 2 (channel 1), on the guitar, at volumes `U8` and `U9`,
+  so the effects sound over them. There are two phrases of two bars,
+  played in turn, each well under the 127 notes that a voice holds. An
+  `M` at the end of each keeps the voices together. Once a frame the
+  game checks `RPLAY(1)`, the notes that voice 1 still has (#195), and
+  when fewer than 6 are left it queues the next phrase, so there is no
+  gap. M stops the music with `PLAY`, and the next frame after M again
+  queues a phrase.
 - **The effects** use the channels that the music leaves free, so they
   never cut it off: a `SOUND` on a channel that `PLAY` uses would end
   that voice's music.
 
   | Event | Sound |
   |---|---|
-  | The ball hits a player | `SOUND 7, F, 0.06, I`: a short, bright blip whose pitch `F` rises with the ball's speed |
-  | The ball hits a wall, the ceiling or the net | `SOUND 7, 220, 0.04, I`: a lower, shorter tick |
-  | A point | A chord of two notes on channels 5 and 6 for 0.3 s: rising for your point, falling for the computer's |
-  | The game ends | The music stops, and a short phrase of `PLAY` on the effects' voices plays a fanfare, or a sad tune if you lost |
+  | The ball hits a player | `SOUND 7, F, 0.06, 16`: a short blip, F = 300 + 60 × the ball's speed in Hz |
+  | The ball hits a wall, the ceiling or the net | `SOUND 7, 220, 0.04, 17`: a lower, shorter click |
+  | A point | Three notes on channel 5, 8 frames apart: G, E, C falling for the computer's point, C, E, G rising for yours |
+  | The game ends | The music stops, and voices 1 and 2 play a short fanfare with `PLAY`, or a sad tune if you lost. A new game queues the music after it |
 
   `SOUND` returns at once, so the game never waits for a sound.
 
@@ -196,39 +207,53 @@ that `tennis.c` needed.
 ### Frame synchronization
 
 The display shows 60 frames a second. The frame counter at
-`0xFFFFFF10` counts once at the start of each vertical blank. The main
-loop is:
+`0xFFFFFF10` counts once at the start of each vertical blank. NICE has
+no interrupts, so BASIC compares the counter before each statement of
+the program, and calls the handler of `ON FRAME GOSUB` when it has
+counted (#193). The work is split in two:
 
 ```
-  DO
-    wait until PEEK(0xFFFFFF10) changes        : the vertical blank starts
-    write the 3 sprites' positions             : from the last frame's state
-    read the keys                              : GET, until there are none left
-    move the computer's player                 : its AI
-    simulate one frame, in N substeps          : the physics
-    start the sounds of the collisions found
-    update the score and the music, if needed
-  LOOP
+  9000  the handler, at the start of each frame:
+          move the 3 sprites                   : MOVSPR, from the shown set
+          count the frame                      : HTICK = HTICK + 1
+        RETURN
+
+  550   the main loop:
+        DO
+          wait until HTICK changes
+          read the keys                        : KEY(N), then GET until none
+          move the computer's player           : its AI
+          simulate one frame, in N substeps    : the physics
+          start the sounds of the collisions found
+          write the positions into the other set, then switch sets
+          queue the music, if needed
+        LOOP
 ```
 
-The sprites' positions are written first, right after the count, while
-the display is still in the vertical blank, so a frame never shows a
-sprite half moved. This is the same idea as `tennis.c`, which waited
-for the scan line to pass 480. The rest of the frame's work then has
-almost the whole frame, 16.7 ms, before the next count.
+The sprites move right after the count, while the display is still in
+the vertical blank, so a frame never shows a sprite half moved. This is
+the same idea as `tennis.c`, which waited for the scan line to pass
+480. The handler can run between any two statements of the main loop,
+so the positions are kept in two sets, `SX(S, N)` and `SY(S, N)`. The
+main loop writes the set that is not shown, and then switches `SB` to
+it in one statement. So the handler never moves a sprite from a set
+that is half written. The handler's variables all start with `H`, and
+no procedure makes them `LOCAL`, since a `LOCAL` would hide them while
+the handler runs inside that procedure.
 
 The simulation advances by exactly one frame each time round the loop.
-If a pass ever took longer than a frame, the counter would have moved on
-by 2 or more. The game would then slow down a little instead of
-skipping, and count the missed frames. V1.0 has a key, F (not shown on
-row 31), that shows in row 31 the microseconds of the last pass, taken
-from `TI`, and the number of missed frames, for tuning.
+If a pass ever took longer than a frame, `HTICK` would have moved on by
+2 or more. The game would then slow down a little instead of skipping,
+and count the missed frames. The F key shows in row 31 the
+microseconds of the last pass, taken from `TI`, and the number of
+missed frames, for tuning.
 
-**The budget.** A BASIC statement takes 3 to 10 µs on the R6
-(NiceMonMEGA65's `doc/BASIC.md`, the benchmarks), and a function such as
-`SQR` some 6 µs more. A substep is about 20 statements, so 10 substeps
-take about 1 to 2 ms. With the keys, the AI, the sprites and the sound,
-a frame needs some 3 ms of its 16.7 ms.
+**The budget.** In `niceemu`, a frame of play with 10 substeps takes
+about 84 000 steps of the processor, of which a substep is some 6 000.
+A step takes about 3 cycles of the R6's 100 MHz (NiceMonMEGA65's
+`doc/BASIC.md`, the benchmarks), so a frame needs some 2.5 ms of its
+16.7 ms. Drawing the bitmaps at the start takes about 29 million
+steps, some 0.9 s.
 
 ### Substeps
 
@@ -303,10 +328,11 @@ speed limit and to the perturbation. V1.0 has no levels of difficulty.
 
 ### The sprites
 
-The mode word at `0xFFFFFF87` is set to `0x100`: text mode with the
-sprites shown. All three sprites are 32×32 bitmaps with 4 bits a pixel,
-and each is placed by its top-left corner, so a sprite's position is the
-object's center less 16 in x and y.
+`SPRITE N, ON, B` shows sprite `N` with bitmap `B`, and the first one
+also shows the sprites over the text (#192). All three sprites are
+32×32 bitmaps with 4 bits a pixel, and `MOVSPR` places each by its
+top-left corner, so a sprite's position is the object's center less 16
+in x and y.
 
 | Sprite | Object | Bitmap | Palette |
 |---|---|---|---|
@@ -315,26 +341,32 @@ object's center less 16 in x and y.
 | 2 | The computer | 1, the same bitmap | Light red |
 
 The bitmaps are computed by the program at its start: a pixel is set
-when its center is inside the circle. There are no `DATA` lines of
-pixels. The words are written with `POKE`. A sprite's position word is
-`(Y << 16) OR (X AND 0xFFFF)` at `0xFFFD0000 + 2n`, its control word
-`0x80000000 OR b` at `0xFFFD0001 + 2n`, its palette at
-`0xFFFD1000 + 16n`, and its bitmap at `0xFFFD4000 + 128b`. The `Q` key
-and the end of the game set the mode word back to 0.
+when its center is inside the circle, in color 2 within 1.5 pixels of
+the edge and color 1 inside. Each row goes to `SPRDEF` as 32 hex
+digits. There are no `DATA` lines of pixels. `SPRCOLOR` sets colors 1
+and 2 of each sprite's palette. The `Q` key hides the sprites with
+`SPRITE OFF`.
 
-## Wanted from the platform
+### Testing without the new statements
 
-V1.0 needs only NiceMonMEGA65 V3.2. These proposals would make the
-game simpler or better, and other games in BASIC too:
+None of the statements of the issues above exist yet, so the program
+cannot run as it is. For a check, a script makes a copy in which they
+are procedures and functions that check their arguments: `MOVSPR`
+inside the grid, `SPRDEF` rows of 32 digits, and `CHAR` inside the
+80×32 screen. `ON FRAME` becomes a `GOSUB` in the main loop's wait, and
+`KEY(N)` a stand-in for you that follows the ball. That copy runs in
+`niceemu` with `--step-time`: rallies of 1 to 8 hits, points to both
+sides, the end of a game and Q, with no errors and no bad arguments.
+The script is not in the repository yet.
+
+## Wanted from the platform later
+
+V1.0 needs the issues of [Requirements](#requirements). These would
+help the versions after it:
 
 | Issue | What it gives this game |
 |---|---|
-| [nice_cpu#233](https://github.com/MJoergen/nice_cpu/issues/233), [NiceMonMEGA65#191](https://github.com/MJoergen/NiceMonMEGA65/issues/191) | A register of the keys held down, and `KEY(N)` in BASIC: hold-to-move controls instead of taps, and two players on one keyboard |
-| [NiceMonMEGA65#192](https://github.com/MJoergen/NiceMonMEGA65/issues/192) | `SPRITE`, `MOVSPR`, `SPRCOLOR`, and `SPRDEF`, instead of `POKE`s to the block for video |
-| [NiceMonMEGA65#193](https://github.com/MJoergen/NiceMonMEGA65/issues/193) | `ON FRAME GOSUB` and `FRAME`, so the sprites move once a frame without the main loop polling the frame counter |
 | [NiceMonMEGA65#194](https://github.com/MJoergen/NiceMonMEGA65/issues/194) | UDP for BASIC programs, for the online version |
-| [NiceMonMEGA65#195](https://github.com/MJoergen/NiceMonMEGA65/issues/195) | Music that loops without a gap, and instruments for the effects |
-| [NiceMonMEGA65#196](https://github.com/MJoergen/NiceMonMEGA65/issues/196) | `CHAR`, for the court and the scores without moving the cursor |
 | [nice_cpu#232](https://github.com/MJoergen/nice_cpu/issues/232) | Collisions of the sprites, as a cheap check before the exact geometry (not needed) |
 
 ## Later
@@ -343,16 +375,16 @@ Left out of V1.0 on purpose:
 
 - **Online multiplayer**, over the board's Ethernet. The design already
   keeps the way open: the simulation of a frame depends only on the
-  state and the two players' commands for that frame. The random
-  numbers come from `RND` seeded with `RND(-seed)` at the start of a
-  point. On two boards with the same core, the FPU gives the same
+  state and the two players' commands for that frame. V1.0 seeds
+  `RND` from the cycle counter with `RND(0)`; for lockstep the two
+  boards would instead seed it with `RND(-seed)` with the same seed at
+  the start of a point. On two boards with the same core, the FPU gives the same
   doubles. So two boards can run the game in lockstep and exchange only
   each frame's commands, a byte each.
 - Jumping, and players that are more than a semicircle.
 - Levels for the computer's player, such as predicting where the ball
   will land.
-- Held keys, once NICE can read the keys held down (#233, #191 above).
-- Two players on one keyboard.
+- Two players on one keyboard, which `KEY(N)` makes possible.
 - Sampled sound effects with `SAMPLE`.
 - A mockup drawn in the board's font, as `nice_touchdown` has, instead
   of the text above.
