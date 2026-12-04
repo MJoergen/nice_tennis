@@ -11,12 +11,9 @@ perturbation added. The game is inspired by
 of QNICE-FPGA V2.0, and is written in the BASIC of
 [NiceMonMEGA65](https://github.com/MJoergen/NiceMonMEGA65).
 
-Status: a draft of V1.0, the first version, a minimum viable product.
-[`src/tennis.bas`](src/tennis.bas) is written against statements that
-NiceMonMEGA65 does not have yet, but that its open issues propose
-(Requirements, below), so it has not run on a board. A copy with those
-statements replaced by stubs runs in `niceemu`. The last section says
-what may come after.
+Status: V1.0, the first version, a minimum viable product. It runs on
+the MEGA65 R6 with NiceMonMEGA65 V3.2 (Testing, below). The last section
+says what may come after.
 
 ## Requirements
 
@@ -25,8 +22,7 @@ what may come after.
   - the screen of 80×32 characters (NiceMonMEGA65#183);
   - the frame counter at `0xFFFFFF10` (#189);
   - the 128 sprites of 32×32 pixels over the text (#190).
-- The BASIC statements that these open issues propose, as they propose
-  them:
+- The BASIC statements that V3.2 added for games:
 
   | Issue | What the game uses |
   |---|---|
@@ -35,12 +31,13 @@ what may come after.
   | [NiceMonMEGA65#193](https://github.com/MJoergen/NiceMonMEGA65/issues/193) | `ON FRAME GOSUB`, `ON FRAME OFF`, and `FRAME` |
   | [NiceMonMEGA65#195](https://github.com/MJoergen/NiceMonMEGA65/issues/195) | `RPLAY(V)` as the number of notes queued, and instruments 16 (blip) and 17 (click) for effects |
   | [NiceMonMEGA65#196](https://github.com/MJoergen/NiceMonMEGA65/issues/196) | `CHAR`, text at a place without moving the cursor |
+  | [NiceMonMEGA65#197](https://github.com/MJoergen/NiceMonMEGA65/issues/197) | `HYPOT(Y, X)`, the length of a vector, for every distance and speed |
 
 - The Nexys4DDR has no room for the sprites, so the game does not run
   there. The first `SPRITE ... ON` is then an error, which the game
   catches with `TRAP`: it prints
-  `THIS NEEDS NICEMONMEGA65 V3.2 WITH SPRITES.` and the error, and
-  stops.
+  `THIS NEEDS NICEMONMEGA65 V3.2 WITH SPRITES.` and
+  `No sprites IN LINE 420`, and stops.
 
 ## Starting
 
@@ -248,12 +245,12 @@ and count the missed frames. The F key shows in row 31 the
 microseconds of the last pass, taken from `TI`, and the number of
 missed frames, for tuning.
 
-**The budget.** In `niceemu`, a frame of play with 10 substeps takes
-about 84 000 steps of the processor, of which a substep is some 6 000.
-A step takes about 3 cycles of the R6's 100 MHz (NiceMonMEGA65's
-`doc/BASIC.md`, the benchmarks), so a frame needs some 2.5 ms of its
-16.7 ms. Drawing the bitmaps at the start takes about 29 million
-steps, some 0.9 s.
+**The budget.** On the R6, the slowest frame of a whole game took
+5.4 ms of the main loop's work, a third of the 16.7 ms of a frame, and
+a frame of play took 2.5 ms on average. No frame was missed in its
+3800 frames of play. With `SQR` of the sums of squares in place of
+`HYPOT`, they took 5.6 ms and 2.6 ms. Drawing the bitmaps at the
+start takes about a second.
 
 ### Substeps
 
@@ -295,7 +292,7 @@ had infinite mass.
   ground. Only the upper half matters: a ball low enough to reach the
   lower half has touched the ground already. With d the vector from the
   player's center to the ball's, and the ball overlapping (|d| < R + 8):
-  - n = d / |d|, the normal of the collision, with one `SQR`;
+  - n = d / |d|, the normal of the collision, with |d| from `HYPOT`;
   - the ball is moved out along n, to exactly |d| = R + 8;
   - with v the ball's velocity and u the player's, if (v − u)·n < 0
     the ball is approaching, and its velocity becomes
@@ -315,7 +312,7 @@ had infinite mass.
 The gravity is 0.08 pixels a frame², which gives a high, slow serve:
 from its start at y = 160 the ball takes about 1.5 s to reach the
 players. This and the other constants are at the top of the program,
-to be tuned on the board.
+where they are easy to change.
 
 ### The computer's player
 
@@ -347,26 +344,27 @@ digits. There are no `DATA` lines of pixels. `SPRCOLOR` sets colors 1
 and 2 of each sprite's palette. The `Q` key hides the sprites with
 `SPRITE OFF`.
 
-### Testing without the new statements
+### Testing
 
-None of the statements of the issues above exist yet, so the program
-cannot run as it is. For a check, a script makes a copy in which they
-are procedures and functions that check their arguments: `MOVSPR`
-inside the grid, `SPRDEF` rows of 32 digits, and `CHAR` inside the
-80×32 screen. `ON FRAME` becomes a `GOSUB` in the main loop's wait, and
-`KEY(N)` a stand-in for you that follows the ball. That copy runs in
-`niceemu` with `--step-time`: rallies of 1 to 8 hits, points to both
-sides, the end of a game and Q, with no errors and no bad arguments.
-The script is not in the repository yet.
+The game was tested with NiceMonMEGA65 V3.2:
+
+- In `niceemu`, with `--step-time` and the program typed into the
+  ROM's BASIC: with no key held, a whole game is played, to
+  `CPU WINS 7-1`, with no error.
+- On the MEGA65 R6, loaded over Ethernet with `make load ... ARGS=--bas`,
+  and watched over the debug link: the court, the scores, the messages
+  and the three sprites are where they should be, and a whole game is
+  played to `CPU WINS 7-2` with no missed frame. The slowest frame took
+  5.4 ms, and a frame of play 2.5 ms on average.
+- On the Nexys4DDR, it stops at once with the message of
+  [Requirements](#requirements).
 
 ## Wanted from the platform later
 
-V1.0 needs the issues of [Requirements](#requirements). These would
-help the versions after it:
+This would help the versions after V1.0:
 
 | Issue | What it gives this game |
 |---|---|
-| [NiceMonMEGA65#194](https://github.com/MJoergen/NiceMonMEGA65/issues/194) | UDP for BASIC programs, for the online version |
 | [nice_cpu#232](https://github.com/MJoergen/nice_cpu/issues/232) | Collisions of the sprites, as a cheap check before the exact geometry (not needed) |
 
 ## Later
@@ -380,7 +378,8 @@ Left out of V1.0 on purpose:
   boards would instead seed it with `RND(-seed)` with the same seed at
   the start of a point. On two boards with the same core, the FPU gives the same
   doubles. So two boards can run the game in lockstep and exchange only
-  each frame's commands, a byte each.
+  each frame's commands, a byte each, with the UDP of V3.2's BASIC
+  ([NiceMonMEGA65#194](https://github.com/MJoergen/NiceMonMEGA65/issues/194)).
 - Jumping, and players that are more than a semicircle.
 - Levels for the computer's player, such as predicting where the ball
   will land.
