@@ -53,44 +53,12 @@ Or type it from the host over the debug link:
 
 ## The screen
 
-This mockup of the screen in the middle of a rally is drawn as text,
-not taken from a dump of the program. The two semicircles `▟██▙` and
-the ball `()` are sprites, and everything else is text.
+![The screen in the middle of a rally, in niceemu](doc/screenshot.png)
 
-```
- YOU 3                             NICE TENNIS                            5 CPU
-████████████████████████████████████████████████████████████████████████████████
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                        ()                                                    █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                                                              █
-█                                      ██                                      █
-█                                      ██                                      █
-█                                      ██                                      █
-█                                      ██                                      █
-█                                      ██                                      █
-█             ▟██▙                     ██                ▟██▙                  █
-████████████████████████████████████████████████████████████████████████████████
- HOLD ←→ OR A D: MOVE    P: PAUSE    M: MUSIC    N: NEW GAME    Q: QUIT
-```
+The picture is the screen in the middle of a rally, drawn from
+`niceemu` of NiceMonMEGA65 V3.2 with no key held, so your player stands
+still. The two semicircles and the ball are sprites, and everything
+else is text.
 
 Row by row:
 
@@ -385,5 +353,3 @@ Left out of V1.0 on purpose:
   will land.
 - Two players on one keyboard, which `KEY(N)` makes possible.
 - Sampled sound effects with `SAMPLE`.
-- A mockup drawn in the board's font, as `nice_touchdown` has, instead
-  of the text above.
